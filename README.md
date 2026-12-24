@@ -8,7 +8,7 @@
 
 ## 폴더
 
-- src 화면과 상담 문장
+- src 화면과 상담 문장 (find.js 는 찾기와 좁히기)
 - scripts build.py 만들기와 올리기 / check.py 올리기 전 점검
 - docs 운영 방법
 - public 만들어진 결과 (저장소에는 올리지 않고 gh-pages 가지로 배포)

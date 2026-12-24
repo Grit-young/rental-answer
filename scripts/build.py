@@ -23,6 +23,12 @@ def clean(s):
     return re.sub(r'\s+', ' ', s).strip()
 
 
+def kind(r):
+    """홈페이지 상품 설명에 적힌 종류 (예: 냉온정수기)"""
+    m = re.search(r'선택되는 ([^ ]+) 모델', r.get('body') or '')
+    return m.group(1) if m else ''
+
+
 def data():
     items, cardsets, idx = [], [], {}
     for line in open(KB, encoding='utf-8'):
@@ -56,6 +62,7 @@ def data():
                 cat.append(c)
         items.append({
             'id': r['id'], 'n': clean(r['n']), 'm': clean(r.get('m')), 'b': clean(r.get('b')), 'cat': cat,
+            'kind': kind(r),
             'img': r.get('img') or '', 'url': r.get('url'), 'plans': plans, 'cs': idx[key],
             'chk': [clean(x) for x in (r.get('chk') or [])[:4]],
             'opts': [{'n': clean(o.get('n')), 'v': [clean(v) for v in o.get('v') or []]} for o in r.get('opts') or []],

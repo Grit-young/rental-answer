@@ -13,7 +13,6 @@ function won(n) {
   if (!man) return rest + '원';
   return man + '만' + (rest ? '\u00a0' + rest : '') + '원';  // 금액이 두 줄로 안 갈리게 붙인다
 }
-const norm = s => String(s || '').toLowerCase().replace(/[\s\-_()/[\]]+/g, '');
 const giftOf = p => (p.pt2 || 0) + ((p.pt2 || 0) >= 100000 ? 10000 : 0);
 const months = m => (m % 12 === 0 ? m / 12 + '년' : m + '개월');
 const careOf = p => p.mt === 'VISIT' ? '방문관리' + (p.vi && p.vi <= 24 ? ' ' + p.vi + '개월마다' : '') : (p.mt === 'SELF' || p.mt === 'ONESELF') ? '자가관리' : p.mt === 'DELIVERY' ? '택배관리' : '관리 없음';
@@ -33,25 +32,6 @@ const groupOf = p => {
 };
 const groupBy = k => GROUPS.find(g => g.k === k);
 
-const SYN = [['공청기', '공기청정'], ['얼음물', '얼음정수기'], ['사우나', '반신욕'], ['찜질', '반신욕'], ['라면기계', '라면'], ['식세기', '식기세척'], ['김냉', '김치냉장고'], ['티비', 'tv'], ['엘지', 'lg'], ['에스케이', 'sk'], ['웰스', '교원'], ['안마기', '안마'], ['침대', '매트리스'], ['의류관리기', '스타일러'], ['음쓰', '음식물']];
-function search(text) {
-  const words = text.trim().split(/\s+/).map(norm).filter(Boolean);
-  if (!words.length) return [];
-  const alts = words.map(w => { const s = [w]; SYN.forEach(([a, b]) => { if (w.includes(a)) s.push(w.replace(a, b)); }); return s; });
-  const all = [], some = [];
-  for (const p of KB) {
-    let hit = 0, score = 0;
-    for (const a of alts) {
-      if (a.some(x => p._n.includes(x))) { hit++; score += 3; }
-      else if (a.some(x => p._t.includes(x))) { hit++; score += 1; }
-    }
-    if (hit === alts.length) all.push([score, p]); else if (hit) some.push([hit * 10 + score, p]);
-  }
-  const pool = all.length ? all : some;
-  pool.sort((a, b) => b[0] - a[0] || a[1]._min - b[1]._min);
-  return pool.map(x => x[1]);
-}
-
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1600);
@@ -63,7 +43,19 @@ function recent(id) {
   return a.map(x => byId.get(x)).filter(Boolean);
 }
 const imgTag = (p, cls) => p.img ? '<img class="' + cls + '" src="https://rentalbaro.com' + esc(p.img) + '" alt="" loading="lazy">' : '<span class="' + cls + '"></span>';
-const itemHtml = p => '<button class="item" data-id="' + p.id + '">' + imgTag(p, 'thumb') + '<span><em>' + esc(p.b) + (p.m ? ' ' + esc(p.m) : '') + '</em><b>' + esc(p.n) + '</b><strong>월 ' + won(p._min) + (p.plans.length > 1 ? '부터' : '') + '</strong></span></button>';
+// 모델명을 크게 보여 주고 친 글자를 노랗게 칠한다
+function modelHtml(p, code) {
+  if (!p.m) return '';
+  if (!code) return esc(p.m);
+  const map = [];
+  let flat = '';
+  for (let i = 0; i < p.m.length; i++) { const c = norm(p.m[i]); if (c) { flat += c; map.push(i); } }
+  const at = flat.indexOf(code);
+  if (at < 0) return esc(p.m);
+  const a = map[at], b = map[at + code.length - 1] + 1;
+  return esc(p.m.slice(0, a)) + '<mark>' + esc(p.m.slice(a, b)) + '</mark>' + esc(p.m.slice(b));
+}
+const itemHtml = (p, code) => '<button class="item" data-id="' + p.id + '">' + imgTag(p, 'thumb') + '<span><span class="model">' + modelHtml(p, code) + '</span><b>' + esc(p.n) + '</b><span class="line"><strong>월 ' + won(p._min) + (p.plans.length > 1 ? '부터' : '') + '</strong><em>' + esc(p.b) + '</em></span></span></button>';
 
 /* ---------- 화면 ---------- */
 // 바탕화면 설치 단추 (이미 앱으로 열었으면 안 보인다)
@@ -79,23 +71,41 @@ async function install() {
 function home() {
   const rec = recent();
   view.innerHTML = (inApp() ? '' : '<button class="install" data-install="1">바탕화면에 앱 깔기</button><p id="installHelp" class="help" hidden>화면 위나 아래의 점 세 개 또는 줄 세 개를 누른 뒤<br><b>홈 화면에 추가</b>를 눌러 주세요</p>')
+    + '<div class="tip"><b>모델명은 뒤 숫자만</b> 쳐도 나와요 (예 6340)<br>한글 자판 그대로 영어를 쳐도 찾아요</div>'
     + '<div class="hello"><small>전화 받으면 첫마디</small><p>네 렌탈다이렉트입니다<br>어떤 제품 보고 계세요</p></div>'
-    + (rec.length ? '<h2>방금 본 상품</h2>' + rec.map(itemHtml).join('') : '')
+    + (rec.length ? '<h2>방금 본 상품</h2>' + rec.map(p => itemHtml(p)).join('') : '')
     + '<h2>품목으로 찾기</h2><div class="cats">' + GROUPS.filter(g => g.k !== 'etc' && KB.some(p => p._g === g.k)).map(g => '<button data-group="' + g.k + '">' + g.name + '<span>' + KB.filter(p => p._g === g.k).length + '개</span></button>').join('') + '</div>'
     + '<p class="foot">상품 ' + KB.length + '개 / 요금 기준 ' + esc(META.built) + '</p>';
 }
 
 function list() {
-  let items = state.q != null ? search(state.q) : KB.filter(p => p._g === state.group);
-  const brands = [...items.reduce((m, p) => m.set(p.b, (m.get(p.b) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 12);
-  if (state.brand) items = items.filter(p => p.b === state.brand);
-  if (state.cheap || state.q == null) items = items.slice().sort((a, b) => a._min - b._min);
+  const searching = state.q != null;
+  const found = searching ? findProducts(KB, state.q) : { items: KB.filter(p => p._g === state.group).sort((a, b) => a._min - b._min), mode: 'word', code: '' };
+  // 검색 결과가 한 품목에 몰려 있으면 그 품목의 좁히기 단추를 쓴다
+  let group = state.group;
+  if (searching && found.items.length) {
+    const g = found.items[0]._g;
+    if (g !== 'etc' && found.items.filter(p => p._g === g).length >= found.items.length * 0.8) group = g;
+  }
+  const picked = state.pick || {};
+  const rows = found.items.length > 6 ? facetsFor(found.items, group) : [];
+  const test = (row, val) => { const o = row.options.find(x => x[0] === val); return o ? o[2] : () => true; };
+  const pass = (p, skip) => rows.every(r => r.key === skip || !picked[r.key] || test(r, picked[r.key])(p));
+  const items = found.items.filter(p => pass(p));
+
   let html = '';
-  if (state.group) html += '<div class="ask"><small>손님께 먼저 묻기</small><p>' + groupBy(state.group).ask + '</p></div><h2>' + groupBy(state.group).name + '</h2>';
-  html += '<div class="chips">' + (state.q != null ? '<button class="chip' + (state.cheap ? ' on' : '') + '" data-cheap="1">싼 순서</button>' : '')
-    + brands.map(([b]) => '<button class="chip' + (state.brand === b ? ' on' : '') + '" data-brand="' + esc(b) + '">' + esc(b) + '</button>').join('') + '</div>';
-  if (!items.length) html += '<p class="none">찾는 상품이 없어요<br>이름을 짧게 다시 적어 보세요</p>';
-  else html += '<p class="count">' + items.length + '개' + (state.q == null || state.cheap ? ' / 싼 순서' : '') + '</p>' + items.slice(0, listLimit).map(itemHtml).join('') + (items.length > listLimit ? '<button class="more" data-more="1">더 보기</button>' : '');
+  if (state.group) html += '<div class="ask"><small>손님께 먼저 묻기</small><p>' + groupBy(state.group).ask + '</p></div>';
+  html += rows.map(r => {
+    const base = found.items.filter(p => pass(p, r.key));
+    const chipsHtml = r.options.map(([val, label, fn]) => {
+      const n = base.filter(fn).length, on = picked[r.key] === val;
+      return n || on ? '<button class="chip' + (on ? ' on' : '') + '" data-facet="' + r.key + '" data-val="' + esc(val) + '">' + esc(label) + ' <i>' + n + '</i></button>' : '';
+    }).join('');
+    return chipsHtml ? '<div class="facet"><span>' + r.label + '</span><div class="chips">' + chipsHtml + '</div></div>' : '';
+  }).join('');
+  if (found.mode === 'similar') html += '<p class="warn">똑같은 모델명은 없어요 글자가 비슷한 상품이니 모델명을 한 번 더 확인하세요</p>';
+  if (!items.length) html += '<p class="none">찾는 상품이 없어요<br>모델명 뒤 숫자만 쳐 보세요</p>';
+  else html += '<p class="count">' + items.length + '개</p>' + items.slice(0, listLimit).map(p => itemHtml(p, found.mode === 'model' ? found.code : '')).join('') + (items.length > listLimit ? '<button class="more" data-more="1">더 보기</button>' : '');
   view.innerHTML = html;
 }
 
@@ -138,15 +148,18 @@ function chips(label, key, list, cur) {
 }
 const uniq = a => [...new Map(a).entries()];
 function productHead(p) {
-  return '<div class="prod">' + imgTag(p, '') + '<div><p>' + esc(p.b) + (p.m ? ' ' + esc(p.m) : '') + '</p><h1>' + esc(p.n) + '</h1></div></div>';
+  return '<div class="prod">' + imgTag(p, '') + '<div><p>' + esc(p.b) + '</p><p class="model">' + esc(p.m) + '</p><h1>' + esc(p.n) + '</h1></div></div>';
 }
 function product() {
   const p = byId.get(state.id), pl = pickPlan(p), v = values(p, pl), pr = promoOf(pl), g = groupBy(p._g);
   const cards = (CARDS[p.cs] || []).map(c => {
-    const top = c.b.reduce((m, b) => b[1] > (m ? m[1] : 0) ? b : m, null);
-    return top ? '<li class="row"><span>' + esc(c.n) + '<br><small>' + esc(top[0]) + ' 쓰면</small></span><b>월 ' + won(Math.min(top[1], pl.f)) + ' 할인</b></li>' : '';
+    if (!c.b.length) return '';
+    const amounts = c.b.map(b => b[1]), lo = Math.min(...amounts), hi = Math.max(...amounts);
+    const use = c.b.map(b => b[0].replace(' 이상', ''));
+    return '<li class="row"><span>' + esc(c.n) + '<br><small>월 ' + esc(use.length > 1 ? use[0] + '~' + use[use.length - 1] : use[0]) + ' 사용 시</small></span><b>' + (lo === hi ? won(lo) : won(lo) + '~' + won(hi)) + '</b></li>';
   }).join('');
   view.innerHTML = productHead(p)
+    + '<button class="origin" data-site="1">홈페이지 화면 그대로 보기<small>위 요금은 ' + esc(META.built) + ' 홈페이지에서 가져왔어요</small></button>'
     + '<div class="price"><div class="m"><small>월</small>' + v.fee + '</div>'
     + (pr ? '<div class="promo">' + pr.range + '는 월 ' + won(pr.fee) + '</div>' : '')
     + '<div class="gift"><span>설치 끝난 날 현금 사은품</span><b>' + (v.gift || '없음') + '</b></div></div>'
@@ -187,7 +200,13 @@ function order() {
     + '<button class="btn go" data-copy="1">접수 내용 복사하기</button><button class="send" data-sms="1">손님에게 상품 주소 문자 쓰기</button></div>';
 }
 
-const SCREENS = { home, list, product, worry, order };
+// 홈페이지에 지금 올라와 있는 화면을 그대로 띄운다
+function site() {
+  const p = byId.get(state.id);
+  view.innerHTML = '<p class="count">홈페이지에 지금 올라와 있는 화면</p><iframe class="site" src="' + esc(p.url) + '" title="홈페이지 상품 화면"></iframe>';
+}
+
+const SCREENS = { home, list, product, worry, order, site };
 function render(keepScroll) {
   const y = scrollY;
   SCREENS[state.screen]();
@@ -218,10 +237,16 @@ q.addEventListener('input', () => {
   const t = q.value;
   clearBtn.hidden = !t;
   if (!t.trim()) { if (state.screen === 'list' && state.q != null) history.back(); return; }
-  if (state.screen === 'list' && state.q != null) { listLimit = 30; patch({ q: t, brand: null }); }
+  if (state.screen === 'list' && state.q != null) { listLimit = 30; patch({ q: t, pick: {} }); }
   else go({ screen: 'list', q: t });
 });
-q.addEventListener('keydown', e => { if (e.key === 'Enter') q.blur(); });
+// 자판의 찾기 단추를 누르면 맨 위 상품이 바로 열린다
+q.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  q.blur();
+  const first = view.querySelector('.item');
+  if (first && state.screen === 'list') first.click();
+});
 q.addEventListener('focus', () => q.select());
 clearBtn.addEventListener('click', () => { q.value = ''; clearBtn.hidden = true; if (state.screen !== 'home') go({ screen: 'home' }); q.focus(); });
 back.addEventListener('click', () => history.back());
@@ -234,8 +259,8 @@ view.addEventListener('click', async e => {
   if (d.install) install();
   else if (d.id) { const id = +d.id; recent(id); q.blur(); go({ screen: 'product', id }); }
   else if (d.group) go({ screen: 'list', group: d.group });
-  else if (d.brand) patch({ brand: state.brand === d.brand ? null : d.brand }, true);
-  else if (d.cheap) patch({ cheap: !state.cheap }, true);
+  else if (d.facet) { const pick = Object.assign({}, state.pick); pick[d.facet] = pick[d.facet] === d.val ? null : d.val; listLimit = 30; patch({ pick }, true); }
+  else if (d.site) go({ screen: 'site', id: state.id, plan: state.plan });
   else if (d.more) { listLimit += 30; render(true); }
   else if (d.key) { switchPlan(byId.get(state.id), d.key, d.val); patch({}, true); }
   else if (d.worry) patch({ worry: d.worry }, true);
@@ -252,8 +277,7 @@ async function boot() {
   const data = await (await fetch('data.json')).json();
   KB = data.items; CARDS = data.cards; META = data.meta;
   KB.forEach(p => {
-    p._n = norm(p.n + ' ' + p.m);
-    p._t = norm(p.n + ' ' + p.m + ' ' + p.b + ' ' + p.cat.join(' '));
+    prepare(p);
     p._g = groupOf(p);
     p._min = Math.min(...p.plans.map(x => x.f));
     byId.set(p.id, p);

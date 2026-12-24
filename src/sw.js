@@ -2,7 +2,7 @@
 const CACHE = 'rental-answer-v1';
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'data.json', 'app.css?v=__VER__', 'guide.js?v=__VER__', 'app.js?v=__VER__', 'manifest.webmanifest', 'icon-192.png'])));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'data.json', 'app.css?v=__VER__', 'guide.js?v=__VER__', 'find.js?v=__VER__', 'app.js?v=__VER__', 'manifest.webmanifest', 'icon-192.png'])));
 });
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
