@@ -163,6 +163,7 @@ function product() {
     + '<div class="price"><div class="m"><small>월</small>' + v.fee + '</div>'
     + (pr ? '<div class="promo">' + pr.range + '는 월 ' + won(pr.fee) + '</div>' : '')
     + '<div class="gift"><span>설치 끝난 날 현금 사은품</span><b>' + (v.gift || '없음') + '</b></div></div>'
+    + (p.tp ? '<p class="warn">홈페이지 제목과 설명 글에는 월 ' + won(p.tp) + '부터로 적혀 있어요<br>손님이 그 금액을 말하면 지금 요금은 월 ' + won(p._min) + '부터라고 알려 주세요</p>' : '')
     + chips('약정', 'c', uniq(p.plans.map(x => [String(x.c), months(x.c)])).sort((a, b) => a[0] - b[0]), String(pl.c))
     + chips('관리', 'care', uniq(p.plans.map(x => [careOf(x), careOf(x)])), careOf(pl))
     + chips('요금 종류', 'extra', uniq(p.plans.map(x => [x.var || x.pn || '기본', x.var || x.pn || '기본'])), pl.var || pl.pn || '기본')

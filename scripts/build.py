@@ -29,6 +29,15 @@ def kind(r):
     return m.group(1) if m else ''
 
 
+def title_price(r):
+    """홈페이지 제목과 설명 글의 '월 N원부터' 가 요금표와 다르면 그 금액 (할인 전 요금)"""
+    ps = [p for p in r.get('plans') or [] if p.get('f')]
+    if not ps:
+        return 0
+    old, now = min(p.get('lf', p['f']) for p in ps), min(p['f'] for p in ps)
+    return old if old != now else 0
+
+
 def data():
     items, cardsets, idx = [], [], {}
     for line in open(KB, encoding='utf-8'):
@@ -63,12 +72,13 @@ def data():
         items.append({
             'id': r['id'], 'n': clean(r['n']), 'm': clean(r.get('m')), 'b': clean(r.get('b')), 'cat': cat,
             'kind': kind(r),
+            'tp': title_price(r),
             'img': r.get('img') or '', 'url': r.get('url'), 'plans': plans, 'cs': idx[key],
             'chk': [clean(x) for x in (r.get('chk') or [])[:4]],
             'opts': [{'n': clean(o.get('n')), 'v': [clean(v) for v in o.get('v') or []]} for o in r.get('opts') or []],
         })
     t = datetime.datetime.fromtimestamp(os.path.getmtime(KB))
-    return {'meta': {'built': '%d월 %d일' % (t.month, t.day), 'count': len(items)}, 'items': items, 'cards': cardsets}
+    return {'meta': {'built': '%d월 %d일 %02d:%02d' % (t.month, t.day, t.hour, t.minute), 'count': len(items)}, 'items': items, 'cards': cardsets}
 
 
 def icons():
