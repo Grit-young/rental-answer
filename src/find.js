@@ -120,7 +120,7 @@ function facetsFor(items, group) {
     if (top.length > 1) fixed(key, label, top.map(([v]) => [v, v, p => get(p) === v]));
   };
   if (group === 'water') {
-    fixed('kind', '나오는 물', [['ice', '얼음', byName(/얼음|제빙/)], ['hot', '냉수 온수', p => p.kind === '냉온정수기'], ['cold', '냉수만', p => p.kind === '냉정수기'], ['plain', '정수만', p => /정수전용|무전원/.test(p.kind)]]);
+    fixed('kind', '종류', [['ice', '얼음', byName(/얼음|제빙/)], ['hot', '냉수 온수', p => p.kind === '냉온정수기'], ['cold', '냉수만', p => p.kind === '냉정수기'], ['plain', '정수만', p => /정수전용|무전원/.test(p.kind)]]);
     fixed('shape', '모양', [['small', '작은 슬림', byName(/초소형|미니|슬림/)], ['stand', '스탠드', byName(/스탠드/)], ['built', '싱크대 속', byName(/빌트인|언더싱크/)]]);
   } else if (group === 'laundry') {
     fixed('kind', '종류', [['wash', '세탁기', byName(/세탁/)], ['dry', '건조기', byName(/건조/)], ['tower', '타워 일체', byName(/타워|콤보|일체/)], ['care', '의류관리', byName(/스타일러|의류|에어드레서|슈드레서/)]]);
