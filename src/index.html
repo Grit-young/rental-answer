@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0f2a5f">
+<title>렌탈 상담</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css?v=__VER__">
+</head>
+<body>
+<header class="top">
+  <button id="back" class="back" aria-label="뒤로" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <label class="search">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
+    <input id="q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="상품 이름 입력" aria-label="상품 이름 입력">
+    <button id="clear" type="button" aria-label="지우기" hidden><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+  </label>
+</header>
+<main id="view"><p class="loading">상품 자료를 불러오는 중</p></main>
+<nav id="bar" class="bar" hidden>
+  <button id="barWorry" class="btn ghost">손님 걱정 답하기</button>
+  <button id="barOrder" class="btn go">접수 받기</button>
+</nav>
+<div id="toast" class="toast" role="status"></div>
+<script src="guide.js?v=__VER__"></script>
+<script src="app.js?v=__VER__"></script>
+</body>
+</html>
