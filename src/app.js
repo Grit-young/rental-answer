@@ -66,9 +66,20 @@ const imgTag = (p, cls) => p.img ? '<img class="' + cls + '" src="https://rental
 const itemHtml = p => '<button class="item" data-id="' + p.id + '">' + imgTag(p, 'thumb') + '<span><em>' + esc(p.b) + (p.m ? ' ' + esc(p.m) : '') + '</em><b>' + esc(p.n) + '</b><strong>월 ' + won(p._min) + (p.plans.length > 1 ? '부터' : '') + '</strong></span></button>';
 
 /* ---------- 화면 ---------- */
+// 바탕화면 설치 단추 (이미 앱으로 열었으면 안 보인다)
+let installEvent = null;
+const inApp = () => matchMedia('(display-mode: standalone)').matches;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
+addEventListener('appinstalled', () => { installEvent = null; toast('바탕화면에 깔았어요'); });
+async function install() {
+  if (installEvent) { const ev = installEvent; installEvent = null; ev.prompt(); return; }
+  const h = $('#installHelp'); if (h) h.hidden = false;
+}
+
 function home() {
   const rec = recent();
-  view.innerHTML = '<div class="hello"><small>전화 받으면 첫마디</small><p>네 렌탈다이렉트입니다<br>어떤 제품 보고 계세요</p></div>'
+  view.innerHTML = (inApp() ? '' : '<button class="install" data-install="1">바탕화면에 앱 깔기</button><p id="installHelp" class="help" hidden>화면 위나 아래의 점 세 개 또는 줄 세 개를 누른 뒤<br><b>홈 화면에 추가</b>를 눌러 주세요</p>')
+    + '<div class="hello"><small>전화 받으면 첫마디</small><p>네 렌탈다이렉트입니다<br>어떤 제품 보고 계세요</p></div>'
     + (rec.length ? '<h2>방금 본 상품</h2>' + rec.map(itemHtml).join('') : '')
     + '<h2>품목으로 찾기</h2><div class="cats">' + GROUPS.filter(g => g.k !== 'etc' && KB.some(p => p._g === g.k)).map(g => '<button data-group="' + g.k + '">' + g.name + '<span>' + KB.filter(p => p._g === g.k).length + '개</span></button>').join('') + '</div>'
     + '<p class="foot">상품 ' + KB.length + '개 / 요금 기준 ' + esc(META.built) + '</p>';
@@ -220,7 +231,8 @@ view.addEventListener('input', e => { if (e.target.dataset.f) draft[e.target.dat
 view.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
-  if (d.id) { const id = +d.id; recent(id); q.blur(); go({ screen: 'product', id }); }
+  if (d.install) install();
+  else if (d.id) { const id = +d.id; recent(id); q.blur(); go({ screen: 'product', id }); }
   else if (d.group) go({ screen: 'list', group: d.group });
   else if (d.brand) patch({ brand: state.brand === d.brand ? null : d.brand }, true);
   else if (d.cheap) patch({ cheap: !state.cheap }, true);
