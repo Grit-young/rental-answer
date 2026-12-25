@@ -14,7 +14,7 @@ for word in ('수수료', 'commission', '"cm"'):
 if d['meta']['count'] < 2000:
     bad.append('상품 수가 너무 적음 %d' % d['meta']['count'])
 
-for f in ('app.js', 'guide.js', 'index.html'):
+for f in ('app.js', 'guide.js', 'live.js', 'index.html'):
     t = open(os.path.join(PUB, f), encoding='utf-8').read()
     for m in re.findall(r"'([^'\n]*[가-힣][^'\n]*)'|>([^<>\n'\"]*[가-힣][^<>\n'\"]*)<", t):
         s = m[0] or m[1]

@@ -13,7 +13,6 @@ function won(n) {
   if (!man) return rest + '원';
   return man + '만' + (rest ? '\u00a0' + rest : '') + '원';  // 금액이 두 줄로 안 갈리게 붙인다
 }
-const giftOf = p => (p.pt2 || 0) + ((p.pt2 || 0) >= 100000 ? 10000 : 0);
 const months = m => (m % 12 === 0 ? m / 12 + '년' : m + '개월');
 const careOf = p => p.mt === 'VISIT' ? '방문관리' + (p.vi && p.vi <= 24 ? ' ' + p.vi + '개월마다' : '') : (p.mt === 'SELF' || p.mt === 'ONESELF') ? '자가관리' : p.mt === 'DELIVERY' ? '택배관리' : '관리 없음';
 function promoOf(p) {
@@ -129,6 +128,36 @@ function switchPlan(p, key, val) {
   });
   state.plan = best;
 }
+const cardList = p => p.cards || CARDS[p.cs] || [];
+function liveHtml(id) {
+  const c = checks.get(id) || { s: 'checking' };
+  const t = c.at ? new Date(c.at).toTimeString().slice(0, 5) : '';
+  const text = { checking: '홈페이지 지금 요금 확인 중', same: '홈페이지와 같아요 (' + t + ' 확인)', changed: '홈페이지 요금이 바뀌어서<br>새 요금으로 바꿨어요', gone: '홈페이지에서 내려간 상품이에요<br>안내하지 마세요', fail: '지금 확인을 못 했어요<br>홈페이지 화면을 눌러 보세요' }[c.s];
+  return '<p class="live ' + c.s + '" role="status">' + text + '</p>';
+}
+const liveWarn = id => { const c = checks.get(id); return c && ['changed', 'gone', 'fail'].includes(c.s) ? liveHtml(id) : ''; };
+function samePlan(p, was) {
+  const i = p.plans.findIndex(x => x.c === was.c && careOf(x) === careOf(was) && (x.var || x.pn || '') === (was.var || was.pn || ''));
+  return i < 0 ? null : i;
+}
+// 홈페이지 확인 결과가 오면 값을 바꾸고 지금 화면을 다시 그린다
+function onLive(id, data) {
+  if (data) {
+    const p = byId.get(id);
+    if (!p) return;
+    const was = state.id === id && state.plan != null ? p.plans[state.plan] : null;
+    const r = applyLive(p, cardList(p), data);
+    if (r.s === 'changed') {
+      p.plans = r.plans; p.cards = r.cards; p._min = r.min; p.tp = r.tp;
+      if (state.id === id) { state.plan = was ? samePlan(p, was) : null; history.replaceState(state, ''); }
+    }
+    checks.set(id, { s: r.s, at: Date.now() });
+  }
+  if (state.id !== id || !['product', 'worry', 'order'].includes(state.screen)) return;
+  if (state.screen === 'order' && document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  render(true);
+}
+
 function values(p, pl) {
   const gift = giftOf(pl), pr = promoOf(pl);
   // 총액은 몰 상품 화면과 같이 행사 할인을 뺀다
@@ -152,14 +181,15 @@ function productHead(p) {
 }
 function product() {
   const p = byId.get(state.id), pl = pickPlan(p), v = values(p, pl), pr = promoOf(pl), g = groupBy(p._g);
-  const cards = (CARDS[p.cs] || []).map(c => {
+  const cards = cardList(p).map(c => {
     if (!c.b.length) return '';
     const amounts = c.b.map(b => b[1]), lo = Math.min(...amounts), hi = Math.max(...amounts);
     const use = c.b.map(b => b[0].replace(' 이상', ''));
     return '<li class="row"><span>' + esc(c.n) + '<br><small>월 ' + esc(use.length > 1 ? use[0] + '~' + use[use.length - 1] : use[0]) + ' 사용 시</small></span><b>' + (lo === hi ? won(lo) : won(lo) + '~' + won(hi)) + '</b></li>';
   }).join('');
   view.innerHTML = productHead(p)
-    + '<button class="origin" data-site="1">홈페이지 화면 그대로 보기<small>위 요금은 ' + esc(META.built) + ' 홈페이지에서 가져왔어요</small></button>'
+    + liveHtml(p.id)
+    + '<button class="origin" data-site="1">홈페이지 화면 그대로 보기</button>'
     + '<div class="price"><div class="m"><small>월</small>' + v.fee + '</div>'
     + (pr ? '<div class="promo">' + pr.range + '는 월 ' + won(pr.fee) + '</div>' : '')
     + '<div class="gift"><span>설치 끝난 날 현금 사은품</span><b>' + (v.gift || '없음') + '</b></div></div>'
@@ -181,7 +211,7 @@ function product() {
 function worry() {
   const p = byId.get(state.id), pl = pickPlan(p), v = values(p, pl);
   const w = WORRIES.find(x => x.k === state.worry);
-  view.innerHTML = '<h2>' + esc(p.n) + ' / 월 ' + v.fee + '</h2>'
+  view.innerHTML = liveWarn(p.id) + '<h2>' + esc(p.n) + ' / 월 ' + v.fee + '</h2>'
     + '<div class="worry">' + WORRIES.map(x => '<button data-worry="' + x.k + '"' + (x.k === state.worry ? ' class="on"' : '') + '>' + x.btn + '</button>').join('') + '</div>'
     + (w ? '<div class="say"><small>지금 이렇게 말하세요</small><p>' + esc(w.say(v)) + '</p></div><div class="ask"><small>이어서 묻기</small><p>' + esc(w.ask(v)) + '</p></div><p class="why">손님 속마음 <b>' + w.why + '</b></p>'
       : '<p class="none">손님이 한 말을 눌러 주세요</p>');
@@ -196,7 +226,7 @@ function orderText() {
 function order() {
   const p = byId.get(state.id), pl = pickPlan(p), v = values(p, pl);
   const f = (k, label, ph, type) => '<label for="f_' + k + '">' + label + '</label><input id="f_' + k + '" data-f="' + k + '" type="' + (type || 'text') + '" placeholder="' + ph + '" autocomplete="off" value="' + esc(draft[k] || '') + '">';
-  view.innerHTML = '<div class="say"><small>지금 이렇게 말하세요</small><p>' + CLOSE + '</p></div><h2>' + esc(p.n) + ' / ' + months(pl.c) + ' / 월 ' + v.fee + '</h2>'
+  view.innerHTML = liveWarn(p.id) + '<div class="say"><small>지금 이렇게 말하세요</small><p>' + CLOSE + '</p></div><h2>' + esc(p.n) + ' / ' + months(pl.c) + ' / 월 ' + v.fee + '</h2>'
     + '<div class="form">' + f('addr', '1. 설치 주소', '동네와 건물까지') + f('name', '2. 이름', '접수하실 분') + f('tel', '3. 연락처', '휴대폰 번호', 'tel') + f('day', '4. 희망 설치일', '예 다음 주 화요일')
     + '<button class="btn go" data-copy="1">접수 내용 복사하기</button><button class="send" data-sms="1">손님에게 상품 주소 문자 쓰기</button></div>';
 }
@@ -204,12 +234,13 @@ function order() {
 // 홈페이지에 지금 올라와 있는 화면을 그대로 띄운다
 function site() {
   const p = byId.get(state.id);
-  view.innerHTML = '<p class="count">홈페이지에 지금 올라와 있는 화면</p><iframe class="site" src="' + esc(p.url) + '" title="홈페이지 상품 화면"></iframe>';
+  view.innerHTML = '<p class="count">홈페이지에 지금 올라와 있는 화면</p><iframe class="site" src="' + esc(p.url) + '?rd_bridge=1" title="홈페이지 상품 화면"></iframe>';
 }
 
 const SCREENS = { home, list, product, worry, order, site };
 function render(keepScroll) {
   const y = scrollY;
+  if (['product', 'worry', 'order'].includes(state.screen)) checkLive(state.id);
   SCREENS[state.screen]();
   back.hidden = state.screen === 'home';
   bar.hidden = !['product', 'worry'].includes(state.screen);
@@ -284,7 +315,9 @@ async function boot() {
     byId.set(p.id, p);
   });
   history.replaceState(state, '');
+  onChecked = onLive;
   render();
+  startBridge();
 }
 boot().catch(() => { view.innerHTML = '<p class="none">자료를 못 불러왔어요<br>인터넷을 확인하고 다시 열어 주세요</p>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

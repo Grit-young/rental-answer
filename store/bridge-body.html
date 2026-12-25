@@ -1,0 +1,32 @@
+<script id="rd-bridge-js">/* 렌탈 상담 앱이 지금 요금을 확인할 때만 동작 (손님 화면에는 아무 영향 없음) */
+(function(){
+var APP='https://grit-young.github.io';
+if(window.parent===window||!/[?&]rd_bridge=1/.test(location.search))return;
+var KEYS=['commitment_period','contract_period','management_type','visit_intervals','rental_monthly_fee','discounted_rental_monthly_fee','upfront_payment_amount','plan_variant_label','promotion_name','promotion_term_value','promotion_exemption','promotion_benefit_type','promotion_benefit_value','point'];
+function read(h){
+ var i=h.indexOf('const goodsRawData = ');if(i<0)return null;
+ var j=h.indexOf('{',i),d=0,s=false,e=false;
+ for(var k=j;k<h.length;k++){var c=h[k];
+  if(s){if(e)e=false;else if(c==='\\')e=true;else if(c==='"')s=false;}
+  else if(c==='"')s=true;else if(c==='{')d++;else if(c==='}'){if(--d===0)return JSON.parse(h.slice(j,k+1).replace(/[\u0000-\u001f]/g,' '));}
+ }
+ return null;
+}
+addEventListener('message',function(ev){
+ if(ev.origin!==APP||!ev.data||ev.data.type!=='rd-check')return;
+ var id=parseInt(ev.data.id,10);if(!(id>0))return;
+ var send=function(m){m.type='rd-price';m.id=id;ev.source.postMessage(m,APP);};
+ /* 손님이 보는 것과 같게 로그인 정보 없이 지금 상품 화면을 다시 읽는다 */
+ fetch('/rental/goods/'+id,{credentials:'omit',cache:'no-store'}).then(function(r){
+  return r.text().then(function(h){
+   if(r.status===404||r.status===410)return send({gone:true});
+   var g=r.ok?read(h):null;if(!g)return send({error:true});
+   var plans=(g.plans||[]).filter(function(p){return p.use_status!=='N'&&p.is_admin_only!=='Y';}).map(function(p){var q={};KEYS.forEach(function(k){q[k]=p[k];});return q;});
+   var cards=(g.cards||[]).filter(function(c){return c.use_status!=='N';}).map(function(c){return {n:c.card_name,b:(c.benefits||[]).filter(function(b){return b.use_status!=='N';}).map(function(b){return [b.benefit_title,b.benefit_amount];})};});
+   var m=h.match(/RD_GIFT=\{bonus:(\d+),bonusMin:(\d+)/);
+   send({plans:plans,cards:cards,bonus:m?+m[1]:0,bonusMin:m?+m[2]:0});
+  });
+ }).catch(function(){send({error:true});});
+});
+window.parent.postMessage({type:'rd-ready'},APP);
+})();</script>
