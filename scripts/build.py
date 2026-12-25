@@ -87,8 +87,8 @@ def icons():
         im = Image.new('RGB', (size, size), '#0f2a5f')
         d = ImageDraw.Draw(im)
         font = ImageFont.truetype(r'C:\Windows\Fonts\malgunbd.ttf', int(size * .27))
-        d.text((size / 2, size * .38), '렌탈', font=font, fill='white', anchor='mm')
-        d.text((size / 2, size * .68), '상담', font=font, fill='#7ee2b0', anchor='mm')
+        d.text((size / 2, size * .38), '상품', font=font, fill='white', anchor='mm')
+        d.text((size / 2, size * .68), '찾기', font=font, fill='#7ee2b0', anchor='mm')
         im.save(os.path.join(PUB, 'icon-%d.png' % size))
 
 
@@ -102,7 +102,7 @@ def build():
             t = t.replace("'rental-answer-v1'", "'rental-answer-%s'" % ver)
         open(os.path.join(PUB, f), 'w', encoding='utf-8', newline='\n').write(t)
     manifest = {
-        'name': '렌탈 상담', 'short_name': '렌탈 상담', 'lang': 'ko', 'start_url': './', 'scope': './', 'id': './',
+        'name': '상품찾기', 'short_name': '상품찾기', 'lang': 'ko', 'start_url': './', 'scope': './', 'id': './',
         'display': 'standalone', 'background_color': '#0f2a5f', 'theme_color': '#0f2a5f',
         'icons': [{'src': 'icon-%d.png' % s, 'sizes': '%dx%d' % (s, s), 'type': 'image/png', 'purpose': 'any'} for s in (192, 512)],
     }
