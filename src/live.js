@@ -2,6 +2,7 @@
 'use strict';
 const STORE = 'https://rentalbaro.com';
 const GIFT = { bonus: 10000, min: 100000 };
+const retried = new Set();
 const checks = new Map(); // id -> { s: 'checking' | 'same' | 'changed' | 'gone' | 'fail', at }
 let bridge = null, bridgeReady = false, onChecked = () => {};
 
@@ -79,5 +80,11 @@ addEventListener('message', e => {
     bridgeReady = true;
     checks.forEach((c, id) => { if (c.s === 'checking') ask(id); });
   }
-  if (e.data.type === 'rd-price') onChecked(e.data.id, e.data);
+  if (e.data.type === 'rd-price') {
+    // 홈페이지가 잠깐 거절하면 한 번 더 묻는다
+    const id = e.data.id;
+    if (e.data.error && !retried.has(id)) { retried.add(id); setTimeout(() => ask(id), 1500); return; }
+    retried.delete(id);
+    onChecked(id, e.data);
+  }
 });
