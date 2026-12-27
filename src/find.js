@@ -35,15 +35,30 @@ function spoken(word) {
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const choOf = s => [...s].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; }).join('');
 
-/* 모델명 안에서 글자가 몇 개 다른지 (앞뒤 남는 글자는 세지 않음) */
+/* 전화로 들으면 헷갈리는 글자: 모양이 닮은 글자는 0.4 / 읽는 소리가 '이'로 끝나 닮은 글자는 0.6 */
+const LOOK = ['gq', 'oq', 'cg', 'o0', 'i1', 'l1', 'uv', 'mn'];
+const RHYME = 'bcdegptvz';
+const NEAR = new Map();
+for (const [set, cost] of [[RHYME, 0.6], ...LOOK.map(x => [x, 0.4])]) for (const a of set) for (const b of set) if (a !== b) NEAR.set(a + b, cost);
+const swapCost = (a, b) => a === b ? 0 : NEAR.get(a + b) || 1;
+
+/* 손님이 회사 이름을 붙여 말하면 그 회사 안에서 먼저 찾는다 */
+const BRAND_SAY = { '엘지': 'lg', '에스케이': 'sk', '웰스': '교원' };
+
+/* 모델명 안에서 글자가 얼마나 다른지 (앞뒤 남는 글자는 세지 않음) */
+let rowA = new Float64Array(64), rowB = new Float64Array(64);
 function distanceIn(pattern, text) {
-  let prev = new Array(text.length + 1).fill(0);
+  const n = text.length;
+  if (rowA.length <= n) { rowA = new Float64Array(n + 1); rowB = new Float64Array(n + 1); }
+  let prev = rowA.fill(0), cur = rowB;
   for (let i = 1; i <= pattern.length; i++) {
-    const cur = [i];
-    for (let j = 1; j <= text.length; j++) cur[j] = Math.min(prev[j - 1] + (pattern[i - 1] === text[j - 1] ? 0 : 1), prev[j] + 1, cur[j - 1] + 1);
-    prev = cur;
+    cur[0] = i;
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j - 1] + swapCost(pattern[i - 1], text[j - 1]), prev[j] + 1, cur[j - 1] + 1);
+    const t = prev; prev = cur; cur = t;
   }
-  return Math.min(...prev);
+  let best = prev[0];
+  for (let j = 1; j <= n; j++) if (prev[j] < best) best = prev[j];
+  return best;
 }
 
 const SYN = [['공청기', '공기청정'], ['얼음물', '얼음정수기'], ['사우나', '반신욕'], ['찜질', '반신욕'], ['라면기계', '라면'], ['식세기', '식기세척'], ['김냉', '김치냉장고'], ['티비', 'tv'], ['엘지', 'lg'], ['에스케이', 'sk'], ['웰스', '교원'], ['안마기', '안마'], ['침대', '매트리스'], ['의류관리기', '스타일러'], ['음쓰', '음식물']];
@@ -59,6 +74,18 @@ function prepare(p) {
 function findProducts(list, text) {
   const words = text.trim().toLowerCase().split(/\s+/).map(norm).filter(Boolean);
   if (!words.length) return { items: [], mode: 'word', code: '' };
+  // 0. 회사 이름 + 모델명
+  const brandOf = w => BRAND_SAY[w] || w;
+  const isBrand = w => w.length >= 2 && list.some(p => norm(p.b).startsWith(brandOf(w)));
+  const brands = words.filter(isBrand), rest = words.filter(w => !isBrand(w));
+  if (brands.length && rest.length) {
+    const tail = rest.join('');
+    if (/^\d{4,}$/.test(tail) || /[a-z]/.test(tail) || spoken(tail)) {
+      const r = findProducts(list.filter(p => brands.some(w => norm(p.b).startsWith(brandOf(w)))), rest.join(' '));
+      if (r.mode !== 'word' && r.items.length) return r;
+    }
+  }
+
   const joined = words.join('');
   const codes = [...new Set([joined, /[ㄱ-ㅣ가-힣]/.test(joined) ? keysOf(joined) : '', spoken(joined)])].filter(c => /^[a-z0-9]{2,}$/.test(c));
 
@@ -97,12 +124,15 @@ function findProducts(list, text) {
   if (all.length) return { items: all.sort((a, b) => b[0] - a[0] || a[1]._min - b[1]._min).map(x => x[1]), mode: 'word', code: '' };
 
   // 3. 모델명에서 글자 한두 개 틀림
-  for (const code of codes.filter(c => c.length >= 4)) {
-    const limit = code.length >= 8 ? 2 : 1;
+  const heard = spoken(joined);
+  for (const code of (heard ? [heard] : codes).filter(c => c.length >= 4 || (c.length === 3 && /[a-z]/.test(c)))) {
+    const limit = code.length >= 8 ? 2 : code.length >= 4 ? 1 : 0.6;
     const near = [];
     for (const p of list) { if (p._m) { const d = distanceIn(code, p._m); if (d <= limit) near.push([d, p]); } }
     if (near.length) return { items: near.sort((a, b) => a[0] - b[0] || a[1]._min - b[1]._min).slice(0, 12).map(x => x[1]), mode: 'similar', code };
   }
+  // 회사 이름만 맞고 모델명이 없으면 그 회사 상품 전체를 늘어놓지 않는다
+  if (words.length > 1 && words.some(w => /^[a-z]{2,}\d{2,}/.test(w)) && words.some(isBrand)) return { items: [], mode: 'word', code: '' };
   return { items: some.sort((a, b) => b[0] - a[0] || a[1]._min - b[1]._min).map(x => x[1]), mode: 'word', code: '' };
 }
 

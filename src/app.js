@@ -102,7 +102,7 @@ function list() {
     }).join('');
     return chipsHtml ? '<div class="facet"><span>' + r.label + '</span><div class="chips">' + chipsHtml + '</div></div>' : '';
   }).join('');
-  if (found.mode === 'similar') html += '<p class="warn">똑같은 모델명은 없어요 글자가 비슷한 상품이니 모델명을 한 번 더 확인하세요</p>';
+  if (found.mode === 'similar') html += '<p class="warn">똑같은 모델명은 없어요 위에 있을수록 비슷해요<br>손님께 상품 이름을 확인하세요</p>';
   if (!items.length) html += '<p class="none">찾는 상품이 없어요<br>모델명 뒤 숫자만 쳐 보세요</p>';
   else html += '<p class="count">' + items.length + '개</p>' + items.slice(0, listLimit).map(p => itemHtml(p, found.mode === 'model' ? found.code : '')).join('') + (items.length > listLimit ? '<button class="more" data-more="1">더 보기</button>' : '');
   view.innerHTML = html;
